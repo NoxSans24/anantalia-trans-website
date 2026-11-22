@@ -156,16 +156,231 @@
     if (event.matches) setOpen(false);
   });
 
+  const CMS_SECTION_LABELS = Object.freeze({
+    general: 'Informasi',
+    hero: 'Sorotan Utama',
+    services: 'Layanan',
+    promo: 'Promo & Pengumuman',
+    article: 'Artikel & Berita',
+    faq: 'FAQ',
+    testimonial: 'Testimoni',
+    legal: 'Legal & Syarat',
+  });
+
+  const CMS_ALLOWED_TAGS = new Set([
+    'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'H3', 'H4', 'SPAN', 'DIV', 'A',
+  ]);
+  const CMS_DROP_TAGS = new Set(['SCRIPT', 'STYLE', 'SVG', 'OBJECT', 'EMBED', 'NOSCRIPT', 'TEMPLATE', 'IFRAME']);
+
+  const appendSanitizedCmsBody = (container, rawBody) => {
+    const input = String(rawBody || '').trim();
+    if (!input) return;
+    if (typeof DOMParser === 'undefined' || !/<[a-z][\s\S]*>/i.test(input)) {
+      const lines = input.split(/\r?\n/);
+      lines.forEach((line, idx) => {
+        if (idx > 0) container.appendChild(document.createElement('br'));
+        container.appendChild(document.createTextNode(line));
+      });
+      return;
+    }
+    const doc = new DOMParser().parseFromString(input, 'text/html');
+    const cleanNode = (node) => {
+      if (node.nodeType === 3) return document.createTextNode(node.textContent || '');
+      if (node.nodeType !== 1) return null;
+      const tag = node.tagName.toUpperCase();
+      if (CMS_DROP_TAGS.has(tag) || tag.endsWith('FRAME')) return null;
+      if (!CMS_ALLOWED_TAGS.has(tag)) {
+        const frag = document.createDocumentFragment();
+        for (const child of node.childNodes) {
+          const cleaned = cleanNode(child);
+          if (cleaned) frag.appendChild(cleaned);
+        }
+        return frag;
+      }
+      const el = document.createElement(tag.toLowerCase());
+      if (tag === 'A') {
+        const href = (node.getAttribute('href') || '').trim();
+        if (/^(https?:\/\/|\/|#)/i.test(href)) {
+          el.setAttribute('href', href);
+          if (/^https?:\/\//i.test(href)) {
+            el.setAttribute('target', '_blank');
+            el.setAttribute('rel', 'noopener noreferrer');
+          }
+          el.style.cssText = 'color:#006764;text-decoration:underline;font-weight:600;';
+        }
+      }
+      for (const child of node.childNodes) {
+        const cleaned = cleanNode(child);
+        if (cleaned) el.appendChild(cleaned);
+      }
+      return el;
+    };
+    for (const child of doc.body.childNodes) {
+      const cleaned = cleanNode(child);
+      if (cleaned) container.appendChild(cleaned);
+    }
+  };
+
+  const resolveCmsCta = (item) => {
+    const rawLabel = typeof item?.meta?.ctaLabel === 'string' ? item.meta.ctaLabel.trim() : '';
+    const rawUrl = typeof item?.meta?.ctaUrl === 'string' ? item.meta.ctaUrl.trim() : '';
+    const safeUrl = /^(https?:\/\/|\/|#)/i.test(rawUrl) ? rawUrl : '';
+    if (!rawLabel && !safeUrl) return null;
+    const label = rawLabel || 'Selengkapnya';
+    const href = safeUrl || buildWaUrl(`Halo Anantalia Trans, saya ingin mengetahui informasi mengenai ${item.title || 'layanan ini'}.`);
+    const isExternal = /^https?:\/\//i.test(href);
+    return { label, href, isExternal };
+  };
+
+  const formatCmsDate = (iso) => {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    try {
+      return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+    } catch {
+      return String(iso).slice(0, 10);
+    }
+  };
+
+  const buildCmsCard = (item, { featured = false } = {}) => {
+    const card = document.createElement('article');
+    card.dataset.cmsId = item.id || '';
+    card.dataset.cmsSection = item.section || 'general';
+    card.style.cssText = featured
+      ? 'display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));background:#ffffff;border:1px solid #DCE5E2;border-radius:18px;overflow:hidden;box-shadow:0 4px 20px rgba(2,32,31,0.06);'
+      : 'display:flex;flex-direction:column;background:#ffffff;border:1px solid #DCE5E2;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(2,32,31,0.05);';
+
+    const resolvedImg = window.AnantaliaApi?.resolveMediaUrl
+      ? window.AnantaliaApi.resolveMediaUrl(item.meta?.imageUrl)
+      : null;
+
+    if (resolvedImg) {
+      const mediaWrap = document.createElement('div');
+      mediaWrap.style.cssText = featured
+        ? 'position:relative;min-height:220px;max-height:340px;background:#EAF6F4;overflow:hidden;'
+        : 'position:relative;height:200px;background:#EAF6F4;overflow:hidden;';
+      const img = document.createElement('img');
+      img.src = resolvedImg;
+      img.alt = item.meta?.altText || item.title || 'Gambar konten Anantalia Trans';
+      img.loading = 'lazy';
+      img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+      img.addEventListener('error', () => {
+        mediaWrap.remove();
+      }, { once: true });
+      mediaWrap.appendChild(img);
+      card.appendChild(mediaWrap);
+    }
+
+    const bodyWrap = document.createElement('div');
+    bodyWrap.style.cssText = 'padding:1.25rem 1.4rem;display:flex;flex-direction:column;gap:0.65rem;flex:1;justify-content:space-between;';
+
+    const topGroup = document.createElement('div');
+    topGroup.style.cssText = 'display:flex;flex-direction:column;gap:0.5rem;';
+
+    const metaRow = document.createElement('div');
+    metaRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;';
+    const badge = document.createElement('span');
+    badge.textContent = item.meta?.promoCode || CMS_SECTION_LABELS[item.section] || 'Informasi';
+    badge.style.cssText = 'display:inline-flex;align-items:center;padding:0.2rem 0.65rem;border-radius:9999px;background:#EAF6F4;color:#006764;font-size:0.72rem;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;';
+    metaRow.appendChild(badge);
+
+    const formattedDate = formatCmsDate(item.updatedAt);
+    if (formattedDate) {
+      const dateEl = document.createElement('span');
+      dateEl.textContent = formattedDate;
+      dateEl.style.cssText = 'font-size:0.75rem;color:#526765;';
+      metaRow.appendChild(dateEl);
+    }
+
+    const title = document.createElement('h3');
+    title.textContent = item.title || 'Informasi Terbaru';
+    title.style.cssText = 'margin:0;font-size:1.15rem;line-height:1.35;font-weight:700;color:#02201f;';
+
+    const bodyEl = document.createElement('div');
+    bodyEl.style.cssText = 'font-size:0.9rem;line-height:1.6;color:#3d4948;word-break:break-word;';
+    appendSanitizedCmsBody(bodyEl, item.body);
+
+    topGroup.append(metaRow, title, bodyEl);
+    bodyWrap.appendChild(topGroup);
+
+    const cta = resolveCmsCta(item) || {
+      label: 'Tanya via WhatsApp',
+      href: buildWaUrl(`Halo Anantalia Trans, saya ingin bertanya mengenai ${item.title || 'informasi di website'}.`),
+      isExternal: true,
+    };
+    const actionWrap = document.createElement('div');
+    actionWrap.style.cssText = 'padding-top:0.5rem;display:flex;align-items:center;gap:0.5rem;';
+    const link = document.createElement('a');
+    link.href = cta.href;
+    if (cta.isExternal) {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+    link.textContent = cta.label;
+    link.style.cssText = 'display:inline-flex;align-items:center;gap:0.4rem;padding:0.55rem 1.05rem;border-radius:10px;background:#006764;color:#ffffff;font-size:0.84rem;font-weight:700;text-decoration:none;';
+    actionWrap.appendChild(link);
+    bodyWrap.appendChild(actionWrap);
+
+    card.appendChild(bodyWrap);
+    return card;
+  };
+
+  const buildCmsSectionContainer = ({ id, kicker, heading, subtitle, items, bg = '#FAF9F6' }) => {
+    const section = document.createElement('section');
+    section.id = id;
+    section.dataset.cmsRendered = 'true';
+    section.style.cssText = `width:100%;padding:3.25rem 1.5rem;background:${bg};border-top:1px solid rgba(220,229,226,0.7);border-bottom:1px solid rgba(220,229,226,0.7);`;
+
+    const inner = document.createElement('div');
+    inner.style.cssText = 'max-width:80rem;margin:0 auto;display:flex;flex-direction:column;gap:1.5rem;';
+
+    const header = document.createElement('div');
+    header.style.cssText = 'display:flex;flex-direction:column;gap:0.35rem;max-width:44rem;';
+    const kickerEl = document.createElement('span');
+    kickerEl.textContent = kicker;
+    kickerEl.style.cssText = 'font-size:0.75rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#006764;';
+    const h2 = document.createElement('h2');
+    h2.textContent = heading;
+    h2.style.cssText = 'margin:0;font-size:clamp(1.35rem,2.4vw,1.85rem);line-height:1.25;font-weight:700;color:#02201f;';
+    header.append(kickerEl, h2);
+    if (subtitle) {
+      const sub = document.createElement('p');
+      sub.textContent = subtitle;
+      sub.style.cssText = 'margin:0;font-size:0.92rem;line-height:1.55;color:#526765;';
+      header.appendChild(sub);
+    }
+
+    const grid = document.createElement('div');
+    if (items.length === 1) {
+      grid.style.cssText = 'display:grid;grid-template-columns:1fr;gap:1.25rem;';
+      grid.appendChild(buildCmsCard(items[0], { featured: true }));
+    } else {
+      grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:1.25rem;';
+      items.forEach((item) => grid.appendChild(buildCmsCard(item)));
+    }
+
+    inner.append(header, grid);
+    section.appendChild(inner);
+    return section;
+  };
+
   const hydratePublicCmsContent = async () => {
     if (!window.AnantaliaApi?.getPublicContent) return;
     try {
       const { items = [] } = await window.AnantaliaApi.getPublicContent({ limit: 50 });
       if (!Array.isArray(items) || !items.length) return;
 
-      const pathSlug = window.location.pathname
+      const pathname = window.location.pathname || '/';
+      const pathSlug = pathname
         .split('/')
         .pop()
         .replace(/\.html$/i, '') || 'beranda';
+      const isHome = !pathname.includes('/pages/') || pathSlug === 'index' || pathSlug === 'beranda';
+      const isServices = pathname.includes('layanan');
+      const isAbout = pathname.includes('tentang-kami');
+      const isHelp = pathname.includes('pusat-bantuan');
+
       const pageMatch = items.find((i) => i.slug === pathSlug);
       if (pageMatch?.meta?.metaTitle) {
         document.title = pageMatch.meta.metaTitle;
@@ -180,43 +395,214 @@
         metaDesc.content = pageMatch.meta.metaDescription;
       }
 
+      const mainEl = document.querySelector('main');
       const promo = items.find((i) => i.section === 'promo');
       if (promo && !document.getElementById('cms-live-promo-bar')) {
         const bar = document.createElement('div');
         bar.id = 'cms-live-promo-bar';
-        bar.className = 'bg-[#153B3A] text-white text-xs sm:text-sm py-2 px-4 flex flex-wrap items-center justify-center gap-3';
+        bar.style.cssText = 'background:#153B3A;color:#ffffff;font-size:0.84rem;padding:0.6rem 1rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0.65rem;border-bottom:1px solid rgba(196,164,108,0.45);';
         const badge = document.createElement('span');
-        badge.className = 'rounded-full bg-[#C4A46C] text-[#153B3A] font-bold px-2.5 py-0.5 text-[11px] uppercase';
+        badge.style.cssText = 'border-radius:9999px;background:#C4A46C;color:#153B3A;font-weight:700;padding:0.15rem 0.65rem;font-size:0.7rem;text-transform:uppercase;letter-spacing:0.04em;';
         badge.textContent = promo.meta?.promoCode || 'Promo';
         const title = document.createElement('span');
-        title.className = 'font-medium';
+        title.style.cssText = 'font-weight:600;';
         title.textContent = promo.title;
         bar.append(badge, title);
-        if (promo.meta?.ctaLabel && promo.meta?.ctaUrl) {
+        const promoCta = resolveCmsCta(promo);
+        if (promoCta) {
           const cta = document.createElement('a');
-          cta.href = promo.meta.ctaUrl;
-          cta.className = 'underline font-semibold text-[#E4EFEB] hover:text-white';
-          cta.textContent = promo.meta.ctaLabel;
-          bar.append(cta);
+          cta.href = promoCta.href;
+          if (promoCta.isExternal) {
+            cta.target = '_blank';
+            cta.rel = 'noopener noreferrer';
+          }
+          cta.style.cssText = 'text-decoration:underline;font-weight:700;color:#E4EFEB;';
+          cta.textContent = promoCta.label;
+          bar.appendChild(cta);
         }
-        document.body.prepend(bar);
+        if (mainEl) mainEl.prepend(bar);
+        else document.body.prepend(bar);
       }
 
+      // 1. Hero Banner & Slider (Beranda)
+      const heroItems = items.filter((i) => i.section === 'hero');
+      if (isHome && heroItems.length && mainEl && !document.getElementById('cms-live-hero-section')) {
+        const heroSection = buildCmsSectionContainer({
+          id: 'cms-live-hero-section',
+          kicker: 'Sorotan Utama',
+          heading: heroItems.length === 1 ? heroItems[0].title : 'Sorotan & Banner Terbaru',
+          subtitle: '',
+          items: heroItems,
+          bg: '#EAF6F4',
+        });
+        const promoBar = document.getElementById('cms-live-promo-bar');
+        if (promoBar && promoBar.parentElement === mainEl) promoBar.after(heroSection);
+        else mainEl.prepend(heroSection);
+      }
+
+      // 2. Beranda Showcase (General, Promo, Article, Services)
+      const homeShowcaseItems = items.filter((i) => ['general', 'promo', 'article', 'services'].includes(i.section));
+      if (isHome && homeShowcaseItems.length && mainEl && !document.getElementById('cms-live-showcase')) {
+        const showcaseSection = buildCmsSectionContainer({
+          id: 'cms-live-showcase',
+          kicker: 'Informasi & Promo Resmi',
+          heading: 'Pembaruan & Penawaran Terbaru',
+          subtitle: 'Informasi terbaru, promo spesial, dan pembaruan layanan resmi langsung dari Anantalia Trans.',
+          items: homeShowcaseItems,
+          bg: '#FFFFFF',
+        });
+        const homeInner = mainEl.firstElementChild;
+        const armadaSection = document.getElementById('armada-unggulan');
+        if (armadaSection && armadaSection.parentElement) {
+          armadaSection.parentElement.insertBefore(showcaseSection, armadaSection);
+        } else if (homeInner) {
+          homeInner.appendChild(showcaseSection);
+        } else {
+          mainEl.appendChild(showcaseSection);
+        }
+      }
+
+      // 3. Layanan Page (Services)
+      const serviceItems = items.filter((i) => i.section === 'services');
+      if (isServices && serviceItems.length && mainEl && !document.getElementById('cms-live-services-section')) {
+        const servicesSection = buildCmsSectionContainer({
+          id: 'cms-live-services-section',
+          kicker: 'Pembaruan Layanan',
+          heading: 'Informasi & Paket Layanan Terbaru',
+          subtitle: 'Detail tambahan layanan perjalanan dan ketentuan operasional terbaru.',
+          items: serviceItems,
+          bg: '#FFFFFF',
+        });
+        mainEl.appendChild(servicesSection);
+      }
+
+      // 4. Tentang Kami Page (General & Article)
+      const aboutItems = items.filter((i) => ['general', 'article'].includes(i.section));
+      if (isAbout && aboutItems.length && mainEl && !document.getElementById('cms-live-about-section')) {
+        const aboutSection = buildCmsSectionContainer({
+          id: 'cms-live-about-section',
+          kicker: 'Informasi & Berita',
+          heading: 'Informasi Terbaru dari Anantalia Trans',
+          subtitle: '',
+          items: aboutItems,
+          bg: '#FFFFFF',
+        });
+        mainEl.appendChild(aboutSection);
+      }
+
+      // 5. Testimonials (Beranda & Tentang Kami)
+      const testimonialItems = items.filter((i) => i.section === 'testimonial');
+      if ((isHome || isAbout) && testimonialItems.length && mainEl && !document.getElementById('cms-live-testimonials-section')) {
+        const testiSection = document.createElement('section');
+        testiSection.id = 'cms-live-testimonials-section';
+        testiSection.dataset.cmsRendered = 'true';
+        testiSection.style.cssText = 'width:100%;padding:3.25rem 1.5rem;background:#EAF6F4;';
+        const inner = document.createElement('div');
+        inner.style.cssText = 'max-width:80rem;margin:0 auto;display:flex;flex-direction:column;gap:1.5rem;';
+        const headingWrap = document.createElement('div');
+        const kicker = document.createElement('span');
+        kicker.textContent = 'Testimoni Pelanggan';
+        kicker.style.cssText = 'font-size:0.75rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#006764;';
+        const h2 = document.createElement('h2');
+        h2.textContent = 'Pengalaman Perjalanan Bersama Kami';
+        h2.style.cssText = 'margin:0.25rem 0 0;font-size:clamp(1.35rem,2.4vw,1.85rem);font-weight:700;color:#02201f;';
+        headingWrap.append(kicker, h2);
+        const grid = document.createElement('div');
+        grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.25rem;';
+        testimonialItems.forEach((item) => {
+          const card = document.createElement('article');
+          card.style.cssText = 'background:#ffffff;border:1px solid #DCE5E2;border-radius:16px;padding:1.25rem;display:flex;flex-direction:column;gap:0.65rem;box-shadow:0 2px 10px rgba(2,32,31,0.04);';
+          const rating = Number(item.meta?.rating);
+          if (Number.isFinite(rating) && rating >= 1) {
+            const stars = document.createElement('div');
+            stars.textContent = '★'.repeat(Math.min(5, Math.round(rating))) + '☆'.repeat(Math.max(0, 5 - Math.round(rating)));
+            stars.style.cssText = 'color:#C4A46C;font-size:0.95rem;letter-spacing:0.08em;';
+            card.appendChild(stars);
+          }
+          const quote = document.createElement('div');
+          quote.style.cssText = 'font-size:0.9rem;line-height:1.6;color:#3d4948;';
+          appendSanitizedCmsBody(quote, item.body);
+          const author = document.createElement('p');
+          author.textContent = item.meta?.authorName || item.title || 'Pelanggan Anantalia Trans';
+          author.style.cssText = 'margin:auto 0 0;font-size:0.85rem;font-weight:700;color:#02201f;padding-top:0.5rem;border-top:1px solid #EAF6F4;';
+          card.append(quote, author);
+          grid.appendChild(card);
+        });
+        inner.append(headingWrap, grid);
+        testiSection.appendChild(inner);
+        mainEl.appendChild(testiSection);
+      }
+
+      // 6. FAQ (Pusat Bantuan)
       const faqItems = items.filter((i) => i.section === 'faq');
-      const faqList = document.querySelector('.faq-list, [data-cms-faq]');
+      const faqList = document.querySelector('#faq-accordion-group, .faq-list, [data-cms-faq]');
       if (faqItems.length && faqList) {
         faqItems.forEach((item) => {
+          if (faqList.querySelector(`[data-cms-faq-id="${item.id}"]`)) return;
           const card = document.createElement('div');
-          card.className = 'faq-item rounded-xl border border-[#E4EFEB] bg-white p-4 mb-3 shadow-sm';
-          const q = document.createElement('h3');
-          q.className = 'text-sm font-bold text-[#153B3A] mb-1';
-          q.textContent = item.title;
-          const a = document.createElement('p');
-          a.className = 'text-sm text-slate-600 leading-relaxed';
-          a.textContent = String(item.body || '').replace(/<[^>]*>/g, '');
-          card.append(q, a);
-          faqList.append(card);
+          card.className = 'faq-item motion-card rounded-xl bg-surface-card shadow-sm overflow-hidden border border-transparent hover:border-surface-variant';
+          card.dataset.state = 'closed';
+          card.dataset.cmsFaqId = item.id || '';
+
+          const trigger = document.createElement('button');
+          trigger.type = 'button';
+          trigger.className = 'faq-trigger w-full flex items-center justify-between p-5 text-left select-none gap-4 transition-colors hover:bg-surface-page/60 focus:outline-none focus:bg-surface-mint/40';
+          const qSpan = document.createElement('span');
+          qSpan.className = 'font-headline-sm text-body-medium text-on-surface font-semibold transition-colors duration-150';
+          qSpan.textContent = item.title;
+          const iconWrap = document.createElement('span');
+          iconWrap.className = 'faq-icon flex items-center justify-center w-8 h-8 rounded-full bg-surface-mint text-primary shrink-0';
+          const icon = document.createElement('span');
+          icon.className = 'material-symbols-outlined text-[20px]';
+          icon.textContent = 'keyboard_arrow_down';
+          iconWrap.appendChild(icon);
+          trigger.append(qSpan, iconWrap);
+
+          const answerWrap = document.createElement('div');
+          answerWrap.className = 'faq-content px-5 pb-5 pt-0 overflow-hidden hidden';
+          answerWrap.style.maxHeight = '0px';
+          answerWrap.style.opacity = '0';
+          const answerBody = document.createElement('div');
+          answerBody.className = 'font-body-default text-body-sm text-text-secondary leading-relaxed';
+          appendSanitizedCmsBody(answerBody, item.body);
+          answerWrap.appendChild(answerBody);
+
+          card.append(trigger, answerWrap);
+          faqList.appendChild(card);
+          if (window.AnantaliaFaq?.registerItem) {
+            window.AnantaliaFaq.registerItem(card);
+          } else {
+            trigger.addEventListener('click', () => {
+              const open = card.dataset.state === 'open';
+              card.dataset.state = open ? 'closed' : 'open';
+              answerWrap.classList.toggle('hidden', open);
+              answerWrap.style.maxHeight = open ? '0px' : `${answerWrap.scrollHeight}px`;
+              answerWrap.style.opacity = open ? '0' : '1';
+              iconWrap.classList.toggle('rotate-180', !open);
+            });
+          }
         });
+        const badgeEl = Array.from(document.querySelectorAll('span')).find((el) => /^\d+\s+Panduan$/i.test(el.textContent.trim()));
+        if (badgeEl) {
+          badgeEl.textContent = `${faqList.querySelectorAll('.faq-item').length} Panduan`;
+        }
+      }
+
+      // 7. Legal & Syarat (Pusat Bantuan + Modal override)
+      const legalItems = items.filter((i) => i.section === 'legal');
+      if (legalItems.length) {
+        window.__anantaliaLegalCms = legalItems;
+        if (isHelp && mainEl && !document.getElementById('cms-live-legal-section')) {
+          const legalSection = buildCmsSectionContainer({
+            id: 'cms-live-legal-section',
+            kicker: 'Ketentuan & Kebijakan',
+            heading: 'Syarat, Ketentuan & Informasi Legal',
+            subtitle: '',
+            items: legalItems,
+            bg: '#FFFFFF',
+          });
+          mainEl.appendChild(legalSection);
+        }
       }
     } catch {
       // Graceful fallback to static HTML when API is unavailable
@@ -377,21 +763,45 @@
     const openLegalDialog = (kind) => {
       const content = legalContent[kind];
       if (!content) return;
+      const cmsLegalList = Array.isArray(window.__anantaliaLegalCms) ? window.__anantaliaLegalCms : [];
+      const cmsMatch = cmsLegalList.find((item) => {
+        const key = `${item.slug || ''} ${item.title || ''}`.toLowerCase();
+        return kind === 'terms' ? /syarat|ketentuan|terms/.test(key) : /privasi|privacy/.test(key);
+      });
       document.getElementById('anantalia-legal-dialog')?.remove();
       const dialog = document.createElement('dialog');
       dialog.id = 'anantalia-legal-dialog';
       dialog.style.cssText = 'max-width:560px;width:calc(100% - 2rem);border:1px solid #DCE5E2;border-radius:16px;padding:0;background:#ffffff;color:#02201f;box-shadow:0 20px 50px rgba(2,32,31,0.25);';
-      const bodyHtml = content.paragraphs.map((p) => `<p style="margin:0 0 0.75rem;font-size:0.9rem;line-height:1.6;color:#3d4948;">${p}</p>`).join('');
-      dialog.innerHTML = `
-        <div style="padding:1.25rem 1.5rem;border-bottom:1px solid #DCE5E2;display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#EAF6F4;">
-          <h2 style="margin:0;font-size:1.1rem;font-weight:700;color:#006764;">${content.title}</h2>
-          <button type="button" data-close-legal aria-label="Tutup dialog" style="border:1px solid #DCE5E2;background:#fff;color:#02201f;border-radius:8px;padding:0.3rem 0.65rem;font-weight:600;cursor:pointer;">Tutup</button>
-        </div>
-        <div style="padding:1.25rem 1.5rem;">
-          ${bodyHtml}
-          <p style="margin:0.75rem 0 0;font-size:0.8rem;color:#526765;">Pool &amp; Kantor Pusat: Jl. Taman Cendana Indah No.09 Blok B, Pengasinan, Kec. Gunung Sindur, Kab. Bogor, Jawa Barat 16340.</p>
-        </div>
-      `;
+      const header = document.createElement('div');
+      header.style.cssText = 'padding:1.25rem 1.5rem;border-bottom:1px solid #DCE5E2;display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#EAF6F4;';
+      const titleEl = document.createElement('h2');
+      titleEl.style.cssText = 'margin:0;font-size:1.1rem;font-weight:700;color:#006764;';
+      titleEl.textContent = cmsMatch?.title || content.title;
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.dataset.closeLegal = 'true';
+      closeBtn.setAttribute('aria-label', 'Tutup dialog');
+      closeBtn.style.cssText = 'border:1px solid #DCE5E2;background:#fff;color:#02201f;border-radius:8px;padding:0.3rem 0.65rem;font-weight:600;cursor:pointer;';
+      closeBtn.textContent = 'Tutup';
+      header.append(titleEl, closeBtn);
+
+      const bodyContainer = document.createElement('div');
+      bodyContainer.style.cssText = 'padding:1.25rem 1.5rem;font-size:0.9rem;line-height:1.6;color:#3d4948;';
+      if (cmsMatch?.body) {
+        appendSanitizedCmsBody(bodyContainer, cmsMatch.body);
+      } else {
+        content.paragraphs.forEach((p) => {
+          const pEl = document.createElement('p');
+          pEl.style.cssText = 'margin:0 0 0.75rem;';
+          pEl.textContent = p;
+          bodyContainer.appendChild(pEl);
+        });
+      }
+      const foot = document.createElement('p');
+      foot.style.cssText = 'margin:0.75rem 0 0;font-size:0.8rem;color:#526765;';
+      foot.textContent = 'Pool & Kantor Pusat: Jl. Taman Cendana Indah No.09 Blok B, Pengasinan, Kec. Gunung Sindur, Kab. Bogor, Jawa Barat 16340.';
+      bodyContainer.appendChild(foot);
+      dialog.append(header, bodyContainer);
       document.body.appendChild(dialog);
       const close = () => {
         if (dialog.open) dialog.close();

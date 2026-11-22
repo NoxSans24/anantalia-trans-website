@@ -6,6 +6,7 @@
     const trimmed = rawUrl.trim();
     if (!trimmed) return null;
     if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (/^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,/i.test(trimmed)) return trimmed.replace(/\s+/g, '');
     if (trimmed.startsWith('/')) return `${baseUrl}${trimmed}`;
     return null;
   }

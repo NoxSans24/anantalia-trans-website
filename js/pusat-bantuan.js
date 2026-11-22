@@ -1,5 +1,5 @@
 (() => {
-  const items = Array.from(document.querySelectorAll('.faq-item'));
+  const getItems = () => Array.from(document.querySelectorAll('.faq-item'));
   const pendingClosures = new WeakMap();
   const faqSearchInput = document.getElementById('faq-search-input');
   const faqToggleAllBtn = document.getElementById('faq-toggle-all-btn');
@@ -49,7 +49,7 @@
 
   const syncToggleAllButton = () => {
     if (!faqToggleAllBtn) return;
-    const visibleItems = items.filter((item) => !item.hidden);
+    const visibleItems = getItems().filter((item) => !item.hidden);
     const allOpen = visibleItems.length > 0 && visibleItems.every((item) => item.getAttribute('data-state') === 'open');
     faqToggleAllBtn.setAttribute('aria-pressed', String(allOpen));
     const labelSpan = faqToggleAllBtn.querySelector('[data-faq-toggle-label]');
@@ -58,10 +58,12 @@
     if (iconSpan) iconSpan.textContent = allOpen ? 'unfold_less' : 'unfold_more';
   };
 
-  items.forEach((item, index) => {
+  const bindFaqItem = (item, index) => {
+    if (!item || item.dataset.faqBound === 'true') return;
     const trigger = item.querySelector('.faq-trigger');
     const content = item.querySelector('.faq-content');
     if (!trigger || !content) return;
+    item.dataset.faqBound = 'true';
 
     const questionId = `faq-question-${index + 1}`;
     const contentId = `faq-answer-${index + 1}`;
@@ -87,17 +89,26 @@
 
     trigger.addEventListener('click', () => {
       const isOpen = item.getAttribute('data-state') === 'open';
-      items.forEach((other) => {
+      getItems().forEach((other) => {
         if (other !== item) closeItem(other);
       });
       if (isOpen) closeItem(item);
       else openItem(item);
       syncToggleAllButton();
     });
+  };
+
+  getItems().forEach((item, index) => bindFaqItem(item, index));
+
+  window.AnantaliaFaq = Object.freeze({
+    registerItem: (item) => {
+      bindFaqItem(item, getItems().length);
+      syncToggleAllButton();
+    },
   });
 
   faqToggleAllBtn?.addEventListener('click', () => {
-    const visibleItems = items.filter((item) => !item.hidden);
+    const visibleItems = getItems().filter((item) => !item.hidden);
     const allOpen = visibleItems.length > 0 && visibleItems.every((item) => item.getAttribute('data-state') === 'open');
     visibleItems.forEach((item) => {
       if (allOpen) closeItem(item);
@@ -109,7 +120,7 @@
   faqSearchInput?.addEventListener('input', () => {
     const q = faqSearchInput.value.trim().toLocaleLowerCase('id');
     let visibleCount = 0;
-    items.forEach((item) => {
+    getItems().forEach((item) => {
       const text = (item.textContent || '').toLocaleLowerCase('id');
       const matches = !q || text.includes(q);
       item.hidden = !matches;
