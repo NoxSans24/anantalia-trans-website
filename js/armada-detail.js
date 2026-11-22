@@ -355,7 +355,7 @@
         step: '3',
         title: 'Titik Penjemputan & Catatan',
         fields: [
-          { id: 'bk-pickup', label: 'Lokasi jemput', type: 'text', name: 'pickupLocation', required: true, placeholder: 'Contoh: Bandara YIA / Stasiun Tugu' },
+          { id: 'bk-pickup', label: 'Lokasi jemput', type: 'text', name: 'pickupLocation', required: true, placeholder: 'Contoh: Bandara Soekarno-Hatta / Stasiun Gambir / Bogor' },
           { id: 'bk-notes', label: 'Catatan tambahan', type: 'textarea', name: 'additionalNotes', required: false, placeholder: 'Kebutuhan khusus, jumlah penumpang, dll.' },
         ],
       },
@@ -607,6 +607,8 @@
     bookingForm.form.hidden = false;
     bookingForm.successPanel.hidden = true;
     if (actionsBar) actionsBar.hidden = false;
+    const hasRentalOptions = Array.isArray(record.rentalTypes) && record.rentalTypes.length > 0;
+    requestBookingBtn.hidden = !hasRentalOptions;
 
     title.textContent = record.name;
     description.textContent = record.description || 'Model armada terverifikasi di katalog Anatalia Trans. Hubungi tim kami untuk konfirmasi jadwal dan ketersediaan unit.';

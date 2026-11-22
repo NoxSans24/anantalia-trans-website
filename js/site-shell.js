@@ -308,6 +308,25 @@
       if (cfg.whatsappNumber) {
         applyWhatsAppNumberToDom(cfg.whatsappNumber);
       }
+      const cleanAddress = typeof cfg.address === 'string' ? cfg.address.trim() : '';
+      if (cleanAddress && cleanAddress.toLowerCase() !== 'sleman, d.i. yogyakarta') {
+        document.querySelectorAll('[data-site-address]').forEach((el) => {
+          el.textContent = cleanAddress;
+        });
+      }
+      const cleanEmail = typeof cfg.supportEmail === 'string' ? cfg.supportEmail.trim() : '';
+      if (cleanEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        document.querySelectorAll('[data-site-email]').forEach((el) => {
+          el.textContent = cleanEmail;
+          if (el.tagName === 'A') el.setAttribute('href', `mailto:${cleanEmail}`);
+        });
+      }
+      const cleanHours = typeof cfg.businessHours === 'string' ? cfg.businessHours.trim() : '';
+      if (cleanHours) {
+        document.querySelectorAll('[data-site-hours]').forEach((el) => {
+          el.textContent = cleanHours;
+        });
+      }
       if (cfg.maintenanceMode === true && !document.getElementById('public-maintenance-banner')) {
         const banner = document.createElement('div');
         banner.id = 'public-maintenance-banner';
@@ -319,6 +338,80 @@
     } catch {
       // Safe fallback to static site configuration when API is unavailable
     }
+  };
+
+  const bindLegalModals = () => {
+    const triggers = document.querySelectorAll('[data-legal-modal]');
+    if (!triggers.length) return;
+    const legalContent = {
+      terms: {
+        title: 'Syarat & Ketentuan Layanan',
+        paragraphs: [
+          'Pemesanan armada Anatalia Trans Dan Travel dikonfirmasi melalui WhatsApp resmi (+62 813-8333-3707) atau formulir katalog website setelah pengecekan ketersediaan unit dan jadwal.',
+          'Tarif sewa mengikuti kesepakatan rute, durasi, jenis layanan (dengan pengemudi atau lepas kunci), serta komponen operasional (BBM, tol, parkir, dan akomodasi pengemudi untuk perjalanan luar kota).',
+          'Perubahan jadwal atau pembatalan wajib diinformasikan kepada tim operasional sesegera mungkin agar penyesuaian armada dapat diproses dengan baik.',
+        ],
+      },
+      privacy: {
+        title: 'Kebijakan Privasi',
+        paragraphs: [
+          'Data yang Anda kirimkan melalui formulir pemesanan atau formulir kontak (seperti nama, nomor WhatsApp, email, dan detail penjemputan) hanya digunakan untuk memproses permintaan layanan transportasi Anda.',
+          'Anatalia Trans Dan Travel tidak menjual atau membagikan data pribadi pelanggan kepada pihak ketiga di luar keperluan operasional penjemputan dan layanan pelanggan.',
+          'Untuk permintaan pembaruan atau penghapusan data kontak Anda, silakan hubungi kami melalui WhatsApp resmi (+62 813-8333-3707) atau email resmi yang tercantum di footer.',
+        ],
+      },
+    };
+
+    const openLegalDialog = (kind) => {
+      const content = legalContent[kind];
+      if (!content) return;
+      document.getElementById('anantalia-legal-dialog')?.remove();
+      const dialog = document.createElement('dialog');
+      dialog.id = 'anantalia-legal-dialog';
+      dialog.style.cssText = 'max-width:560px;width:calc(100% - 2rem);border:1px solid #DCE5E2;border-radius:16px;padding:0;background:#ffffff;color:#02201f;box-shadow:0 20px 50px rgba(2,32,31,0.25);';
+      const bodyHtml = content.paragraphs.map((p) => `<p style="margin:0 0 0.75rem;font-size:0.9rem;line-height:1.6;color:#3d4948;">${p}</p>`).join('');
+      dialog.innerHTML = `
+        <div style="padding:1.25rem 1.5rem;border-bottom:1px solid #DCE5E2;display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#EAF6F4;">
+          <h2 style="margin:0;font-size:1.1rem;font-weight:700;color:#006764;">${content.title}</h2>
+          <button type="button" data-close-legal aria-label="Tutup dialog" style="border:1px solid #DCE5E2;background:#fff;color:#02201f;border-radius:8px;padding:0.3rem 0.65rem;font-weight:600;cursor:pointer;">Tutup</button>
+        </div>
+        <div style="padding:1.25rem 1.5rem;">
+          ${bodyHtml}
+          <p style="margin:0.75rem 0 0;font-size:0.8rem;color:#526765;">Pool &amp; Kantor Pusat: Jl. Taman Cendana Indah No.09 Blok B, Pengasinan, Kec. Gunung Sindur, Kab. Bogor, Jawa Barat 16340.</p>
+        </div>
+      `;
+      document.body.appendChild(dialog);
+      const close = () => {
+        if (dialog.open) dialog.close();
+        dialog.remove();
+      };
+      dialog.querySelector('[data-close-legal]')?.addEventListener('click', close);
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) close();
+      });
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        close();
+      });
+      dialog.showModal();
+    };
+
+    triggers.forEach((btn) => {
+      btn.addEventListener('click', () => openLegalDialog(btn.getAttribute('data-legal-modal')));
+    });
+  };
+
+  const bindExternalImageFallbacks = () => {
+    const isSubpage = (window.location?.pathname || '').includes('/pages/');
+    const fallbackSrc = isSubpage ? '../assets/placeholder-vehicle.svg' : './assets/placeholder-vehicle.svg';
+    document.querySelectorAll('img[src*="lh3.googleusercontent.com"]').forEach((img) => {
+      img.addEventListener('error', () => {
+        if (!img.dataset.fallbackApplied) {
+          img.dataset.fallbackApplied = 'true';
+          img.src = fallbackSrc;
+        }
+      }, { once: true });
+    });
   };
 
   const trackPublicPageView = () => {
@@ -342,6 +435,8 @@
   };
 
   const runPublicIntegrations = () => {
+    bindLegalModals();
+    bindExternalImageFallbacks();
     void hydratePublicSiteConfig();
     void hydratePublicCmsContent();
     mountPublicContactForm();
