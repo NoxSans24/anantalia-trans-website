@@ -315,7 +315,7 @@
         });
       }
       const cleanEmail = typeof cfg.supportEmail === 'string' ? cfg.supportEmail.trim() : '';
-      if (cleanEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      if (cleanEmail && cleanEmail.toLowerCase() !== 'info@anantaliatrans.com' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         document.querySelectorAll('[data-site-email]').forEach((el) => {
           el.textContent = cleanEmail;
           if (el.tagName === 'A') el.setAttribute('href', `mailto:${cleanEmail}`);
@@ -325,6 +325,18 @@
       if (cleanHours) {
         document.querySelectorAll('[data-site-hours]').forEach((el) => {
           el.textContent = cleanHours;
+        });
+      }
+      const cleanIg = typeof cfg.instagramUrl === 'string' ? cfg.instagramUrl.trim() : '';
+      if (/^https:\/\/(?:www\.)?instagram\.com\//i.test(cleanIg)) {
+        document.querySelectorAll('[data-site-instagram]').forEach((el) => {
+          el.setAttribute('href', cleanIg);
+        });
+      }
+      const cleanTikTok = typeof cfg.tiktokUrl === 'string' ? cfg.tiktokUrl.trim() : '';
+      if (/^https:\/\/(?:www\.)?tiktok\.com\//i.test(cleanTikTok)) {
+        document.querySelectorAll('[data-site-tiktok]').forEach((el) => {
+          el.setAttribute('href', cleanTikTok);
         });
       }
       if (cfg.maintenanceMode === true && !document.getElementById('public-maintenance-banner')) {
