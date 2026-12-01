@@ -22,9 +22,11 @@ for (const [file, html] of htmlByPath) {
   const generatedLink = file === 'index.html' ? 'css/tailwind.generated.css' : '../css/tailwind.generated.css';
   if (!html.includes(generatedLink)) fail(`CSS Tailwind lokal tidak dimuat: ${file}`);
   const symbols = (html.match(/fonts\.googleapis\.com\/css2\?family=Material\+Symbols/g) || []).length;
-  if (symbols !== 1) fail(`${file} memuat ${symbols} impor Material Symbols; diharapkan satu.`);
+  if (symbols !== 0) fail(`${file} masih memuat Material Symbols CDN (${symbols}); gunakan Lucide SVG lokal.`);
+  const lucideBridge = file === 'index.html' ? 'js/lucide-bridge.js' : '../js/lucide-bridge.js';
+  if (!html.includes(lucideBridge)) fail(`Bridge Lucide SVG lokal tidak dimuat: ${file}`);
 }
-const stylesheet = postcss.parse(['css/tailwind.generated.css', 'css/main.css', 'css/armada.css', 'css/layanan.css', 'css/pusat-bantuan.css'].map(file => fs.readFileSync(path.join(root, file), 'utf8')).join('\n'));
+const stylesheet = postcss.parse(['css/tailwind.generated.css', 'css/main.css', 'css/armada.css', 'css/layanan.css', 'css/pusat-bantuan.css', 'css/vendor/splide-core.min.css'].map(file => fs.readFileSync(path.join(root, file), 'utf8')).join('\n'));
 const selectors = new Set();
 stylesheet.walkRules(rule => {
   try {

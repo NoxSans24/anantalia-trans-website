@@ -169,6 +169,73 @@
     grid.classList.toggle('hidden', state !== 'ready');
   };
 
+  let splideInstance = null;
+
+  const mountFeaturedCarousel = (cards) => {
+    if (splideInstance) {
+      splideInstance.destroy(true);
+      splideInstance = null;
+    }
+
+    if (typeof window.Splide !== 'function' || cards.length < 2) {
+      grid.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-lg';
+      grid.replaceChildren(...cards);
+      return;
+    }
+
+    grid.className = 'w-full';
+    const splideRoot = make('div', 'splide anantalia-splide');
+    splideRoot.setAttribute('aria-label', 'Carousel pilihan armada unggulan');
+    const track = make('div', 'splide__track');
+    const list = make('ul', 'splide__list');
+
+    cards.forEach((card) => {
+      const slide = make('li', 'splide__slide');
+      slide.append(card);
+      list.append(slide);
+    });
+    track.append(list);
+
+    const controls = make('div', 'anantalia-splide-controls');
+    const pagination = make('ul', 'splide__pagination');
+    const arrows = make('div', 'splide__arrows anantalia-splide-arrows');
+
+    const prevBtn = make('button', 'splide__arrow splide__arrow--prev');
+    prevBtn.type = 'button';
+    prevBtn.setAttribute('aria-label', 'Armada sebelumnya');
+    prevBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>';
+
+    const nextBtn = make('button', 'splide__arrow splide__arrow--next');
+    nextBtn.type = 'button';
+    nextBtn.setAttribute('aria-label', 'Armada berikutnya');
+    nextBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg>';
+
+    arrows.append(prevBtn, nextBtn);
+    controls.append(pagination, arrows);
+    splideRoot.append(track, controls);
+    grid.replaceChildren(splideRoot);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    splideInstance = new window.Splide(splideRoot, {
+      type: 'slide',
+      perPage: 4,
+      perMove: 1,
+      gap: '1.25rem',
+      rewind: false,
+      drag: true,
+      speed: reducedMotion ? 0 : 480,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      pagination: true,
+      arrows: true,
+      breakpoints: {
+        1279: { perPage: 3, gap: '1.125rem' },
+        1023: { perPage: 2, gap: '1rem' },
+        639: { perPage: 1, gap: '0.875rem', padding: { right: '14%' } },
+      },
+    });
+    splideInstance.mount();
+  };
+
   const loadHomeFleet = async () => {
     setViewState('loading');
     if (!window.AnantaliaApi?.getPublicFleetCatalog) {
@@ -184,9 +251,11 @@
       }
       populateHeroCategories(items);
       const featured = items.slice(0, MAX_HOME_CARDS);
-      grid.replaceChildren(...featured.map(buildHomeCard));
+      const cards = featured.map(buildHomeCard);
+      mountFeaturedCarousel(cards);
       setViewState('ready');
-      window.AnantaliaMotion?.animateBatch?.(grid, { fast: true });
+      window.AnantaliaIcons?.renderAll?.(grid);
+      window.AnantaliaMotion?.animateBatch?.(grid, { fast: true, selector: 'article' });
     } catch (error) {
       console.error('Gagal memuat armada beranda:', error);
       grid.replaceChildren();

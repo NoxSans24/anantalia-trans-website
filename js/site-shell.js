@@ -533,9 +533,54 @@
           card.append(quote, author);
           grid.appendChild(card);
         });
-        inner.append(headingWrap, grid);
-        testiSection.appendChild(inner);
-        mainEl.appendChild(testiSection);
+        if (typeof window.Splide === 'function' && testimonialItems.length >= 2) {
+          const splideRoot = document.createElement('div');
+          splideRoot.className = 'splide anantalia-splide';
+          splideRoot.setAttribute('aria-label', 'Carousel testimoni pelanggan');
+          const track = document.createElement('div');
+          track.className = 'splide__track';
+          const list = document.createElement('ul');
+          list.className = 'splide__list';
+          Array.from(grid.children).forEach((cardEl) => {
+            const slide = document.createElement('li');
+            slide.className = 'splide__slide';
+            slide.appendChild(cardEl);
+            list.appendChild(slide);
+          });
+          track.appendChild(list);
+          const controls = document.createElement('div');
+          controls.className = 'anantalia-splide-controls';
+          const pagination = document.createElement('ul');
+          pagination.className = 'splide__pagination';
+          const arrows = document.createElement('div');
+          arrows.className = 'splide__arrows anantalia-splide-arrows';
+          arrows.innerHTML =
+            '<button type="button" class="splide__arrow splide__arrow--prev" aria-label="Testimoni sebelumnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg></button>' +
+            '<button type="button" class="splide__arrow splide__arrow--next" aria-label="Testimoni berikutnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg></button>';
+          controls.append(pagination, arrows);
+          splideRoot.append(track, controls);
+          inner.append(headingWrap, splideRoot);
+          testiSection.appendChild(inner);
+          mainEl.appendChild(testiSection);
+          const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          new window.Splide(splideRoot, {
+            type: 'slide',
+            perPage: 3,
+            perMove: 1,
+            gap: '1.25rem',
+            speed: reducedMotion ? 0 : 480,
+            pagination: true,
+            arrows: true,
+            breakpoints: {
+              1023: { perPage: 2, gap: '1rem' },
+              639: { perPage: 1, gap: '0.875rem', padding: { right: '12%' } },
+            },
+          }).mount();
+        } else {
+          inner.append(headingWrap, grid);
+          testiSection.appendChild(inner);
+          mainEl.appendChild(testiSection);
+        }
       }
 
       // 6. FAQ (Pusat Bantuan)
