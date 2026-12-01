@@ -91,6 +91,20 @@ html.motion-gsap-ready [data-parallax] {
   will-change: transform;
 }
 
+/* Interactive PhotoSwipe zoomable image affordance */
+img[data-zoomable-image="true"] {
+  cursor: zoom-in;
+}
+
+img[data-zoomable-image="true"]:focus-visible {
+  outline: 3px solid #006764;
+  outline-offset: -3px;
+}
+
+.pswp {
+  z-index: 100000 !important;
+}
+
 .reveal-delay-1 { transition-delay: 70ms; }
 .reveal-delay-2 { transition-delay: 140ms; }
 .reveal-delay-3 { transition-delay: 210ms; }

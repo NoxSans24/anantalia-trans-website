@@ -101,9 +101,31 @@
 
   getItems().forEach((item, index) => bindFaqItem(item, index));
 
+  let faqFuse = null;
+  const getFaqFuse = () => {
+    if (typeof window.Fuse !== 'function') return null;
+    if (faqFuse) return faqFuse;
+    const docs = getItems().map((item) => ({
+      item,
+      question: item.querySelector('.faq-trigger')?.textContent?.trim() || '',
+      answer: item.querySelector('.faq-content')?.textContent?.trim() || '',
+    }));
+    faqFuse = new window.Fuse(docs, {
+      keys: [
+        { name: 'question', weight: 0.7 },
+        { name: 'answer', weight: 0.3 },
+      ],
+      threshold: 0.38,
+      ignoreLocation: true,
+      minMatchCharLength: 2,
+    });
+    return faqFuse;
+  };
+
   window.AnantaliaFaq = Object.freeze({
     registerItem: (item) => {
       bindFaqItem(item, getItems().length);
+      faqFuse = null;
       syncToggleAllButton();
     },
   });
@@ -120,10 +142,12 @@
 
   faqSearchInput?.addEventListener('input', () => {
     const q = faqSearchInput.value.trim().toLocaleLowerCase('id');
+    const fuse = q ? getFaqFuse() : null;
+    const fuzzyItems = fuse ? new Set(fuse.search(q).map((r) => r.item?.item).filter(Boolean)) : null;
     let visibleCount = 0;
     getItems().forEach((item) => {
       const text = (item.textContent || '').toLocaleLowerCase('id');
-      const matches = !q || text.includes(q);
+      const matches = !q || text.includes(q) || Boolean(fuzzyItems && fuzzyItems.has(item));
       item.hidden = !matches;
       if (matches) {
         visibleCount += 1;

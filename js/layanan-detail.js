@@ -33,6 +33,7 @@
     if (event.target === dialog) closeDialog();
   });
   dialog.addEventListener('cancel', (event) => {
+    if (window.__anantaliaLightboxOpen) return;
     event.preventDefault();
     closeDialog();
   });

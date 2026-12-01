@@ -744,3 +744,49 @@
 .vehicle-booking-success-title { margin: 0; font-size: 1.125rem; font-weight: 700; }
 .vehicle-booking-success-code { margin: 0; font-weight: 700; color: #006764; }
 .vehicle-booking-success-note { margin: 0; color: #526765; font-size: 0.8125rem; }
+
+/* Flatpickr date-range Serene Transit theme */
+.vehicle-booking-date-fallback[hidden] { display: none; }
+.vehicle-booking-range-hint { color: #526765; font-size: 0.72rem; line-height: 1.35; }
+.flatpickr-calendar {
+  font-family: Manrope, sans-serif;
+  border: 1px solid #dce5e2;
+  border-radius: 0.875rem;
+  box-shadow: 0 18px 42px -12px rgba(2, 32, 31, 0.22);
+  z-index: 9999;
+}
+.flatpickr-months .flatpickr-month,
+.flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-weekdays,
+span.flatpickr-weekday {
+  background: #eaf6f4;
+  color: #006764;
+}
+.flatpickr-months .flatpickr-prev-month,
+.flatpickr-months .flatpickr-next-month {
+  fill: #006764;
+  color: #006764;
+}
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange,
+.flatpickr-day.selected:hover,
+.flatpickr-day.startRange:hover,
+.flatpickr-day.endRange:hover {
+  background: #006764;
+  border-color: #006764;
+  color: #ffffff;
+}
+.flatpickr-day.inRange {
+  background: #eaf6f4;
+  border-color: #eaf6f4;
+  box-shadow: -5px 0 0 #eaf6f4, 5px 0 0 #eaf6f4;
+  color: #02201f;
+}
+.flatpickr-day.today {
+  border-color: #079f9a;
+}
+.flatpickr-day:hover {
+  background: #eaf6f4;
+  border-color: #eaf6f4;
+}

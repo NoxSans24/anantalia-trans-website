@@ -26,6 +26,25 @@
   let query = '';
   let showAllVehicles = false;
   let lastVisibleSignature = '';
+  let fuseIndex = null;
+
+  const buildFuseIndex = () => {
+    if (typeof window.Fuse !== 'function' || !Array.isArray(records) || !records.length) {
+      fuseIndex = null;
+      return;
+    }
+    fuseIndex = new window.Fuse(records, {
+      keys: [
+        { name: 'name', weight: 0.6 },
+        { name: 'category', weight: 0.25 },
+        { name: 'description', weight: 0.1 },
+        { name: 'capacity', weight: 0.05 },
+      ],
+      threshold: 0.36,
+      ignoreLocation: true,
+      minMatchCharLength: 2,
+    });
+  };
 
   const make = (tag, className, text) => {
     const element = document.createElement(tag);
@@ -208,9 +227,14 @@
   const update = () => {
     let visible = 0;
     const visibleIds = [];
+    const fuzzyIds = query && fuseIndex
+      ? new Set(fuseIndex.search(query).map((entry) => entry.item?.id).filter(Boolean))
+      : null;
     grid.querySelectorAll('.fleet-item').forEach((card) => {
       const matchesCategory = selectedCategory === 'all' || card.dataset.cat === selectedCategory;
-      const matchesQuery = !query || card.dataset.model.toLocaleLowerCase('id').includes(query);
+      const exactMatch = !query || card.dataset.model.toLocaleLowerCase('id').includes(query);
+      const fuzzyMatch = Boolean(fuzzyIds && fuzzyIds.has(card.dataset.vehicleId));
+      const matchesQuery = exactMatch || fuzzyMatch;
       const matchesCapacity = selectedCapacity === 'all' || card.dataset.capacity === selectedCapacity;
       const matchesTransmission = selectedTransmission === 'all' || card.dataset.transmission === selectedTransmission;
       const matches = matchesCategory && matchesQuery && matchesCapacity && matchesTransmission;
@@ -440,6 +464,81 @@
       }
     };
 
+    const formatIsoDate = (dateObj) => {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    };
+
+    const startInput = form.querySelector('[name="startsOn"]');
+    const endInput = form.querySelector('[name="endsOn"]');
+    let flatpickrInstance = null;
+    let rangeErrEl = null;
+
+    if (typeof window.flatpickr === 'function' && startInput && endInput) {
+      const startFieldWrap = startInput.closest('.vehicle-booking-field');
+      const endFieldWrap = endInput.closest('.vehicle-booking-field');
+      if (startFieldWrap) {
+        startFieldWrap.classList.add('vehicle-booking-date-fallback');
+        startFieldWrap.hidden = true;
+      }
+      if (endFieldWrap) {
+        endFieldWrap.classList.add('vehicle-booking-date-fallback');
+        endFieldWrap.hidden = true;
+      }
+
+      const rangeGroup = make('div', 'vehicle-booking-field');
+      const rangeLbl = document.createElement('label');
+      rangeLbl.htmlFor = 'bk-date-range';
+      rangeLbl.className = 'vehicle-booking-label';
+      rangeLbl.textContent = 'Rentang tanggal sewa (mulai s/d selesai)';
+
+      const rangeInput = document.createElement('input');
+      rangeInput.type = 'text';
+      rangeInput.id = 'bk-date-range';
+      rangeInput.className = 'vehicle-booking-input';
+      rangeInput.placeholder = 'Pilih tanggal mulai dan selesai...';
+      rangeInput.autocomplete = 'off';
+
+      const rangeHint = make('span', 'vehicle-booking-range-hint', 'Klik 1 tanggal untuk sewa 1 hari, atau pilih tanggal mulai & selesai.');
+      rangeErrEl = make('span', 'vehicle-booking-field-error');
+      rangeErrEl.setAttribute('role', 'alert');
+      rangeErrEl.hidden = true;
+
+      rangeGroup.append(rangeLbl, rangeInput, rangeHint, rangeErrEl);
+      if (startFieldWrap) startFieldWrap.before(rangeGroup);
+
+      flatpickrInstance = window.flatpickr(rangeInput, {
+        mode: 'range',
+        dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'j F Y',
+        locale: window.flatpickr.l10ns?.id || 'default',
+        minDate: 'today',
+        disableMobile: true,
+        appendTo: dialog,
+        onChange: (selectedDates) => {
+          if (!selectedDates.length) {
+            startInput.value = '';
+            endInput.value = '';
+          } else if (selectedDates.length === 1) {
+            const iso = formatIsoDate(selectedDates[0]);
+            startInput.value = iso;
+            endInput.value = iso;
+          } else {
+            startInput.value = formatIsoDate(selectedDates[0]);
+            endInput.value = formatIsoDate(selectedDates[1]);
+          }
+          if (rangeErrEl) {
+            rangeErrEl.textContent = '';
+            rangeErrEl.hidden = true;
+          }
+          updateDurationPill();
+        },
+      });
+    }
+
     form.querySelector('[name="startsOn"]')?.addEventListener('change', updateDurationPill);
     form.querySelector('[name="endsOn"]')?.addEventListener('change', updateDurationPill);
 
@@ -512,8 +611,14 @@
       const startField = form.querySelector('[name="startsOn"]');
       const endField = form.querySelector('[name="endsOn"]');
       const endErr = endField?.parentElement?.querySelector('.vehicle-booking-field-error');
+      if (rangeErrEl && (!startField?.value || !endField?.value)) {
+        rangeErrEl.textContent = 'Pilih tanggal mulai dan selesai sewa terlebih dahulu.';
+        rangeErrEl.hidden = false;
+        valid = false;
+      }
       if (startField?.value && endField?.value && endField.value < startField.value) {
         if (endErr) { endErr.textContent = 'Tanggal selesai tidak boleh sebelum tanggal mulai.'; endErr.hidden = false; }
+        if (rangeErrEl) { rangeErrEl.textContent = 'Tanggal selesai tidak boleh sebelum tanggal mulai.'; rangeErrEl.hidden = false; }
         valid = false;
       }
       return valid;
@@ -571,7 +676,17 @@
       if (actionsBar) actionsBar.hidden = false;
     });
 
-    return { section, successPanel, form, formStatus, submitBtn, durationSummary };
+    const resetDateRange = () => {
+      if (flatpickrInstance) {
+        flatpickrInstance.clear();
+      }
+      if (rangeErrEl) {
+        rangeErrEl.textContent = '';
+        rangeErrEl.hidden = true;
+      }
+    };
+
+    return { section, successPanel, form, formStatus, submitBtn, durationSummary, resetDateRange };
   };
 
   const bookingForm = buildBookingForm();
@@ -593,6 +708,7 @@
 
   requestBookingBtn.addEventListener('click', () => {
     bookingForm.form.reset();
+    bookingForm.resetDateRange?.();
     bookingForm.durationSummary.hidden = true;
     const rentalSelect = bookingForm.form.querySelector('[name="rentalType"]');
     if (rentalSelect && activeRecord) {
@@ -688,7 +804,11 @@
   };
   dialog.querySelectorAll('[data-close-vehicle-modal]').forEach(button => button.addEventListener('click', closeDialog));
   dialog.addEventListener('click', event => { if (event.target === dialog) closeDialog(); });
-  dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
+  dialog.addEventListener('cancel', event => {
+    if (window.__anantaliaLightboxOpen) return;
+    event.preventDefault();
+    closeDialog();
+  });
   dialog.addEventListener('close', () => {
     if (closeTimer) window.clearTimeout(closeTimer);
     closeTimer = null;
@@ -752,6 +872,7 @@
   window.AnantaliaApi.getPublicFleetCatalog()
     .then(items => {
       records = items;
+      buildFuseIndex();
       const headerCount = document.getElementById('fleet-header-count');
       if (headerCount) headerCount.textContent = `${records.length} model`;
       renderFilters();
