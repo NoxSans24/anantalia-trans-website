@@ -75,11 +75,16 @@
     }, { passive: true });
 
     scrollToTopButton.addEventListener('click', () => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (window.AnantaliaMotion?.scrollTo) {
+        window.AnantaliaMotion.scrollTo(0);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     });
   }
 
   const initRevealAnimations = () => {
+    if (window.AnantaliaMotion?.isActive?.()) return;
     const reveals = document.querySelectorAll('.reveal-on-scroll');
     if (!reveals.length) return;
     if ('IntersectionObserver' in window) {
@@ -604,6 +609,7 @@
           mainEl.appendChild(legalSection);
         }
       }
+      window.AnantaliaMotion?.refresh?.();
     } catch {
       // Graceful fallback to static HTML when API is unavailable
     }
@@ -771,6 +777,7 @@
       document.getElementById('anantalia-legal-dialog')?.remove();
       const dialog = document.createElement('dialog');
       dialog.id = 'anantalia-legal-dialog';
+      dialog.setAttribute('data-lenis-prevent', '');
       dialog.style.cssText = 'max-width:560px;width:calc(100% - 2rem);border:1px solid #DCE5E2;border-radius:16px;padding:0;background:#ffffff;color:#02201f;box-shadow:0 20px 50px rgba(2,32,31,0.25);';
       const header = document.createElement('div');
       header.style.cssText = 'padding:1.25rem 1.5rem;border-bottom:1px solid #DCE5E2;display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#EAF6F4;';

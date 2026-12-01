@@ -186,6 +186,7 @@
       const featured = items.slice(0, MAX_HOME_CARDS);
       grid.replaceChildren(...featured.map(buildHomeCard));
       setViewState('ready');
+      window.AnantaliaMotion?.animateBatch?.(grid, { fast: true });
     } catch (error) {
       console.error('Gagal memuat armada beranda:', error);
       grid.replaceChildren();

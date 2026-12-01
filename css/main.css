@@ -33,6 +33,43 @@ main > div > section {
   will-change: transform;
 }
 
+/* Lenis smooth scroll base (desktop only when activated by serene-motion.js) */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+
+.lenis [data-lenis-prevent],
+.lenis [data-lenis-prevent-wheel],
+.lenis [data-lenis-prevent-touch],
+.lenis [data-lenis-prevent-vertical],
+.lenis [data-lenis-prevent-horizontal] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] iframe,
+.lenis.lenis-stopped iframe {
+  pointer-events: auto;
+}
+
+/* Sticky header elevation on scroll */
+body > header.is-scrolled {
+  background-color: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 8px 24px -10px rgba(2, 32, 31, 0.14), 0 1px 0 rgba(0, 103, 100, 0.08);
+}
+
 .reveal-on-scroll {
   opacity: 0;
   transform: translateY(18px);
@@ -41,9 +78,17 @@ main > div > section {
   will-change: opacity, transform;
 }
 
+html.motion-gsap-ready .reveal-on-scroll {
+  transition: none;
+}
+
 .reveal-on-scroll.is-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+html.motion-gsap-ready [data-parallax] {
+  will-change: transform;
 }
 
 .reveal-delay-1 { transition-delay: 70ms; }
@@ -202,8 +247,16 @@ img[alt="Profile"] {
     scroll-behavior: auto !important;
     transition-duration: 0s !important;
   }
-  .floating-whatsapp-pulse {
+  .floating-whatsapp-pulse,
+  .ambient-orb {
     animation: none !important;
+  }
+  .reveal-on-scroll {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  [data-parallax] {
+    transform: none !important;
   }
 }
 

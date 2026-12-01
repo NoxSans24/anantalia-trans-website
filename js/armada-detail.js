@@ -25,6 +25,7 @@
   let selectedSort = 'default';
   let query = '';
   let showAllVehicles = false;
+  let lastVisibleSignature = '';
 
   const make = (tag, className, text) => {
     const element = document.createElement(tag);
@@ -206,6 +207,7 @@
 
   const update = () => {
     let visible = 0;
+    const visibleIds = [];
     grid.querySelectorAll('.fleet-item').forEach((card) => {
       const matchesCategory = selectedCategory === 'all' || card.dataset.cat === selectedCategory;
       const matchesQuery = !query || card.dataset.model.toLocaleLowerCase('id').includes(query);
@@ -215,7 +217,10 @@
       card.classList.toggle('hidden', !matches);
       card.classList.toggle('card-visible', matches);
       card.classList.toggle('card-hidden', !matches);
-      if (matches) visible += 1;
+      if (matches) {
+        visible += 1;
+        visibleIds.push(card.dataset.vehicleId || '');
+      }
     });
     counter.textContent = `${visible} model terverifikasi ditampilkan`;
     emptyState.classList.toggle('hidden', visible > 0);
@@ -226,6 +231,14 @@
       viewToggle.hidden = true;
     }
     renderActiveChips();
+    const signature = visibleIds.join('|');
+    if (visible > 0 && signature !== lastVisibleSignature) {
+      lastVisibleSignature = signature;
+      window.AnantaliaMotion?.animateBatch?.(grid, { fast: true, selector: '.fleet-item:not(.hidden)' });
+    } else if (visible === 0) {
+      lastVisibleSignature = '';
+      window.AnantaliaMotion?.refresh?.();
+    }
   };
 
   const activateCategory = (category) => {
@@ -728,7 +741,11 @@
       const targetCat = btn.getAttribute('data-quick-category');
       if (!targetCat) return;
       activateCategory(targetCat);
-      filterPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (window.AnantaliaMotion?.scrollTo && filterPanel) {
+        window.AnantaliaMotion.scrollTo(filterPanel, { offset: -96 });
+      } else {
+        filterPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     });
   });
 
